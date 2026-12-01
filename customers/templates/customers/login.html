@@ -177,12 +177,17 @@
         });
 
         const data = await response.json();
-
-    if (data.success) {
+if (data.success) {
     showToast(data.message, 'success');
 
     setTimeout(function() {
-        window.location.href = '/dashboard/';
+
+        if (selectedRole === 'admin') {
+            window.location.href = '/dashboard/';
+        } else {
+            window.location.href = '/distributor-dashboard/';
+        }
+
     }, 1000);
 
 } else {

@@ -45,7 +45,10 @@ import numpy as npq
 
 from django.contrib.auth.decorators import login_required
 
-@login_required(login_url='login_page')
+from .models import DistributorProfile
+from .decorators import admin_required, distributor_required
+
+@admin_required
 def admin_dashboard(request):
     total_customers = Customer.objects.count()
     total_products = Product.objects.count()
@@ -68,6 +71,26 @@ def admin_dashboard(request):
         'customers/admin_dashboard.html',
         context
 )
+
+@distributor_required
+def distributor_dashboard(request):
+
+    if not hasattr(request.user, 'distributor_profile'):
+        return redirect('login_page')
+
+    total_products = Product.objects.count()
+
+    context = {
+        'distributor_name': request.user.first_name or request.user.username,
+        'total_products': total_products,
+    }
+
+    return render(
+        request,
+        'customers/distributor_dashboard.html',
+        context
+    )
+
 
 @login_required(login_url='login_page')
 def reports_page(request):
@@ -873,7 +896,7 @@ def distributor_login_api(request):
         }, status=400)
 
     user = User.objects.filter(
-        username=email,
+        email__iexact=email,
         is_staff=False
     ).first()
 
@@ -911,6 +934,62 @@ def logout_api(request):
         'message': 'Logout successful.'
     }, status=200)
 
+
+@csrf_exempt
+@require_POST
+def distributor_register_api(request):
+
+    full_name = request.POST.get('full_name', '').strip()
+    email = request.POST.get('email', '').strip()
+    username = request.POST.get('username', '').strip()
+    phone_number = request.POST.get('phone_number', '').strip()
+    password = request.POST.get('password', '')
+    confirm_password = request.POST.get('confirm_password', '')
+
+    if not all([full_name, email, username, password, confirm_password]):
+        return JsonResponse({
+            'success': False,
+            'message': 'All fields are required.'
+        }, status=400)
+
+    if password != confirm_password:
+        return JsonResponse({
+            'success': False,
+            'message': 'Passwords do not match.'
+        }, status=400)
+
+    if User.objects.filter(username=username).exists():
+        return JsonResponse({
+            'success': False,
+            'message': 'Username already exists.'
+        }, status=400)
+
+    if User.objects.filter(email__iexact=email).exists():
+        return JsonResponse({
+            'success': False,
+            'message': 'Email already exists.'
+        }, status=400)
+
+    user = User.objects.create_user(
+        username=username,
+        email=email,
+        password=password,
+        first_name=full_name,
+        is_staff=False
+    )
+
+    DistributorProfile.objects.create(
+        user=user,
+        phone_number=phone_number
+    )
+
+    return JsonResponse({
+        'success': True,
+        'message': 'Distributor registered successfully.'
+    }, status=201)
+
+def distributor_register_page(request):
+    return render(request, 'customers/distributor_register.html')
 
 def login_page(request):
     return render(request, 'customers/login.html')

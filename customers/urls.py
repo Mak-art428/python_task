@@ -48,4 +48,10 @@ path('api/logout/', views.logout_api, name='logout_api'),
 path('qr-decode-page/', views.qr_decode_page, name='qr_decode_page'),
 
 path('login/', views.login_page, name='login_page'),
+
+path('api/distributor/register/',views.distributor_register_api,name='distributor_register_api'),
+
+path('register-distributor/',views.distributor_register_page,name='distributor_register_page'),
+
+path('distributor-dashboard/',views.distributor_dashboard,name='distributor_dashboard'),
 ]
