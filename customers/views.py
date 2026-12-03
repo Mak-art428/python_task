@@ -78,7 +78,9 @@ def distributor_dashboard(request):
     if not hasattr(request.user, 'distributor_profile'):
         return redirect('login_page')
 
-    total_products = Product.objects.count()
+    total_products = Product.objects.filter(
+    distributor=request.user.distributor_profile
+    ).count()
 
     context = {
         'distributor_name': request.user.first_name or request.user.username,
@@ -193,20 +195,32 @@ def download_report_pdf(request):
     return response
 
 
+
 @login_required(login_url='login_page')
 def customer_list(request):
 
     search = request.GET.get('search', '')
 
-    customers = Customer.objects.all().order_by('id')
+    if request.user.is_staff:
+        customers = Customer.objects.all().order_by('id')
+    else:
+        customers = Customer.objects.filter(
+            distributor=request.user.distributor_profile
+        ).order_by('id')
 
     if search:
-        customers = customers.filter(name__icontains=search) | customers.filter(email__icontains=search) | customers.filter(phone_number__icontains=search)
+        customers = customers.filter(
+            name__icontains=search
+        ) | customers.filter(
+            email__icontains=search
+        ) | customers.filter(
+            phone_number__icontains=search
+        )
 
-    return render(request, 'customers/customer_list.html',
-                   {'customers': customers,
-                     'search': search
-                    })
+    return render(request, 'customers/customer_list.html', {
+        'customers': customers,
+        'search': search
+    })
 
 
 @login_required(login_url='login_page')
@@ -274,11 +288,17 @@ def add_product(request):
         }
     )
 
-@login_required(login_url='login_page') 
+
+@login_required(login_url='login_page')
 def product_list(request):
     search = request.GET.get('search', '').strip()
 
-    products = Product.objects.all().order_by('id')
+    if request.user.is_staff:
+        products = Product.objects.all().order_by('id')
+    else:
+        products = Product.objects.filter(
+            distributor=request.user.distributor_profile
+        ).order_by('id')
 
     if search:
         products = products.filter(
@@ -335,14 +355,24 @@ def delete_customer(request, id):
     return redirect('customer_list')
 
 
+
 @login_required(login_url='login_page')
 def create_invoice(request):
+
+    # Admin sees all products, Distributor sees assigned products
+    if request.user.is_staff:
+        products = Product.objects.all()
+    else:
+        products = Product.objects.filter(
+            distributor=request.user.distributor_profile
+        )
+
     products_data = list(
-        Product.objects.values('id', 'name', 'price', 'gst_rate')
+        products.values('id', 'name', 'price', 'gst_rate')
     )
 
     if request.method == 'POST':
-        form = InvoiceForm(request.POST)
+        form = InvoiceForm(request.POST, user=request.user)
 
         if form.is_valid():
             customer = form.cleaned_data['customer']
@@ -360,11 +390,21 @@ def create_invoice(request):
                 if not product_ids or len(product_ids) != len(quantities):
                     raise ValueError
 
+                # Validate customer ownership
+                if not request.user.is_staff:
+                    distributor = request.user.distributor_profile
+
+                    if customer.distributor_id != distributor.id:
+                        raise ValueError
+
                 invoice_items = []
                 subtotal = Decimal('0.00')
 
                 for product_id, quantity_value in zip(product_ids, quantities):
-                    product = Product.objects.get(id=product_id)
+
+                    # Get product only from allowed products
+                    product = products.get(id=product_id)
+
                     quantity = int(quantity_value)
 
                     if quantity < 1:
@@ -379,9 +419,11 @@ def create_invoice(request):
                         'subtotal': item_subtotal
                     })
 
-                discount_amount = subtotal * discount_rate / Decimal('100')
-                taxable_amount = subtotal - discount_amount
+                discount_amount = (
+                    subtotal * discount_rate / Decimal('100')
+                )
 
+                taxable_amount = subtotal - discount_amount
                 total_gst = Decimal('0.00')
 
                 for item in invoice_items:
@@ -400,8 +442,13 @@ def create_invoice(request):
                 grand_total = taxable_amount + total_gst
 
                 with transaction.atomic():
+
                     invoice = Invoice.objects.create(
                         customer=customer,
+                        distributor=(
+                            None if request.user.is_staff
+                            else request.user.distributor_profile
+                        ),
                         invoice_number=f"INV-{uuid4().hex[:10].upper()}",
                         total_amount=grand_total
                     )
@@ -417,6 +464,7 @@ def create_invoice(request):
 
                     # Generate and save QR code
                     qr_file = generate_invoice_qr(invoice)
+
                     invoice.qr_code.save(
                         f"invoice_{invoice.id}.png",
                         qr_file,
@@ -430,14 +478,18 @@ def create_invoice(request):
 
                 return redirect('create_invoice')
 
-            except (ValueError, InvalidOperation, Product.DoesNotExist):
+            except (
+                ValueError,
+                InvalidOperation,
+                Product.DoesNotExist
+            ):
                 messages.error(
                     request,
                     'Please select valid products, quantities and discount.'
                 )
 
     else:
-        form = InvoiceForm()
+        form = InvoiceForm(user=request.user)
 
     return render(
         request,
@@ -447,6 +499,7 @@ def create_invoice(request):
             'products_data': products_data
         }
     )
+
 
 
 def generate_invoice_pdf(request, id):
@@ -483,9 +536,15 @@ def generate_invoice_pdf(request, id):
             status=500
         )
 
+
 @login_required(login_url='login_page')
 def invoice_list(request):
-    invoices = Invoice.objects.all().order_by('-id')
+    if request.user.is_staff:
+        invoices = Invoice.objects.all().order_by('-id')
+    else:
+        invoices = Invoice.objects.filter(
+            distributor=request.user.distributor_profile
+        ).order_by('-id')
 
     paginator = Paginator(invoices, 5)
     page_number = request.GET.get('page')

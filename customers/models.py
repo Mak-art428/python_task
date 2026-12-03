@@ -3,23 +3,32 @@ from django.db import models
 
 # Create your models here.
 class Customer(models.Model):
-     name = models.CharField(max_length=100)
-     email = models.EmailField(unique=True)
-     user = models.OneToOneField(
-    'auth.User',
-    on_delete=models.SET_NULL,
-    null=True,
-    blank=True,
-    related_name='customer_profile'
-)
-     phone_number = models.CharField(max_length=15, blank=True, null=True)
-     address = models.TextField(blank=True, null=True)
-     created_at = models.DateTimeField(auto_now_add=True)
-     updated_at = models.DateTimeField(auto_now=True)
+    name = models.CharField(max_length=100)
+    email = models.EmailField(unique=True)
 
-     def __str__(self):
-         return self.name
+    user = models.OneToOneField(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='customer_profile'
+    )
 
+    distributor = models.ForeignKey(
+        'DistributorProfile',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='customers'
+    )
+
+    phone_number = models.CharField(max_length=15, blank=True, null=True)
+    address = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
 
 class DistributorProfile(models.Model):
     user = models.OneToOneField(
@@ -45,6 +54,13 @@ class Product(models.Model):
     stock = models.PositiveIntegerField(default=0)
     gst_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0.00)   
     description = models.TextField(blank=True, null=True)
+    distributor = models.ForeignKey(
+    'DistributorProfile',
+    on_delete=models.SET_NULL,
+    null=True,
+    blank=True,
+    related_name='products'
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -58,6 +74,13 @@ class Invoice(models.Model):
         Customer,
         on_delete=models.PROTECT,
         related_name='invoices'
+    )
+    distributor = models.ForeignKey(
+    'DistributorProfile',
+    on_delete=models.SET_NULL,
+    null=True,
+    blank=True,
+    related_name='invoices'
     )
     invoice_number = models.CharField(max_length=50, unique=True)
     invoice_date = models.DateTimeField(auto_now_add=True)

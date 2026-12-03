@@ -125,21 +125,37 @@ class ProductForm(forms.ModelForm):
 
         return gst
     
+
 class InvoiceForm(forms.Form):
     customer = forms.ModelChoiceField(
         queryset=Customer.objects.all(),
         empty_label="Select Customer",
         label="Customer"
     )
-    
+
     product = forms.ModelChoiceField(
         queryset=Product.objects.all(),
-        empty_label="select Product",
+        empty_label="Select Product",
         label="Product"
     )
 
     quantity = forms.IntegerField(
-        min_value = 1,
-        initial = 1,
-        label = "Quantity"
+        min_value=1,
+        initial=1,
+        label="Quantity"
     )
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+
+        if user and not user.is_staff:
+            distributor = user.distributor_profile
+
+            self.fields['customer'].queryset = Customer.objects.filter(
+                distributor=distributor
+            )
+
+            self.fields['product'].queryset = Product.objects.filter(
+                distributor=distributor
+            )
