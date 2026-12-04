@@ -260,21 +260,37 @@ def delete_product(request, id):
     return redirect('product_list')
 
 
+
 @login_required(login_url='login_page')
 def add_product(request):
+
     success = ''
 
     if request.method == 'POST':
         form = ProductForm(request.POST)
-        
+
         if form.is_valid():
-            print("FORM VALID: True")
-            form.save()
-            form = ProductForm()
+
+            product = form.save(commit=False)
+
+            # Admin product
+            if request.user.is_staff:
+                product.distributor = None
+
+            # Distributor product
+            elif hasattr(request.user, 'distributor_profile'):
+                product.distributor = request.user.distributor_profile
+
+            else:
+                messages.error(request, 'You are not authorized to add products.')
+                return redirect('login_page')
+
+            product.save()
+
             success = 'Product added successfully!'
-        else:
-            print("FORM VALID: False")
-            print("FORM ERRORS:", form.errors)
+            messages.success(request, success)
+
+            form = ProductForm()
 
     else:
         form = ProductForm()
@@ -287,7 +303,6 @@ def add_product(request):
             'success': success
         }
     )
-
 
 @login_required(login_url='login_page')
 def product_list(request):
