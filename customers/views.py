@@ -223,9 +223,20 @@ def customer_list(request):
     })
 
 
+
 @login_required(login_url='login_page')
 def update_customer(request, id):
-    customer = get_object_or_404(Customer, id=id)
+
+    if request.user.is_staff:
+        customer = get_object_or_404(Customer, id=id)
+    elif hasattr(request.user, 'distributor_profile'):
+        customer = get_object_or_404(
+            Customer,
+            id=id,
+            distributor=request.user.distributor_profile
+        )
+    else:
+        return redirect('login_page')
 
     if request.method == 'POST':
         form = CustomerForm(request.POST, instance=customer)
@@ -234,7 +245,6 @@ def update_customer(request, id):
             form.save()
             messages.success(request, 'Customer updated successfully!')
             return redirect('customer_list')
-
     else:
         form = CustomerForm(instance=customer)
 
@@ -250,15 +260,28 @@ def update_customer(request, id):
 
 @login_required(login_url='login_page')
 def delete_product(request, id):
-    if request.method == 'POST':
+
+    if request.user.is_staff:
         product = get_object_or_404(Product, id=id)
+
+    elif hasattr(request.user, 'distributor_profile'):
+        product = get_object_or_404(
+            Product,
+            id=id,
+            distributor=request.user.distributor_profile
+        )
+
+    else:
+        return redirect('login_page')
+
+    if request.method == 'POST':
         product.delete()
         messages.success(request, 'Product deleted successfully!')
+
     else:
         messages.error(request, 'Invalid request!')
 
     return redirect('product_list')
-
 
 
 @login_required(login_url='login_page')
@@ -339,14 +362,28 @@ def product_list(request):
 # Create your views here.
 @login_required(login_url='login_page')
 def update_product(request, id):
-    product = get_object_or_404(Product, id=id)
+
+    if request.user.is_staff:
+        product = get_object_or_404(Product, id=id)
+
+    elif hasattr(request.user, 'distributor_profile'):
+        product = get_object_or_404(
+            Product,
+            id=id,
+            distributor=request.user.distributor_profile
+        )
+
+    else:
+        return redirect('login_page')
 
     if request.method == 'POST':
         form = ProductForm(request.POST, instance=product)
 
         if form.is_valid():
             form.save()
+            messages.success(request, 'Product updated successfully!')
             return redirect('product_list')
+
     else:
         form = ProductForm(instance=product)
 
@@ -361,14 +398,28 @@ def update_product(request, id):
 
 @login_required(login_url='login_page')
 def delete_customer(request, id):
-    customer = get_object_or_404(Customer, id=id)
+
+    if request.user.is_staff:
+        customer = get_object_or_404(Customer, id=id)
+
+    elif hasattr(request.user, 'distributor_profile'):
+        customer = get_object_or_404(
+            Customer,
+            id=id,
+            distributor=request.user.distributor_profile
+        )
+
+    else:
+        return redirect('login_page')
 
     if request.method == 'POST':
         customer.delete()
-        return redirect('customer_list')
+        messages.success(request, 'Customer deleted successfully!')
+
+    else:
+        messages.error(request, 'Invalid request!')
 
     return redirect('customer_list')
-
 
 
 @login_required(login_url='login_page')
