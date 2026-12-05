@@ -30,6 +30,7 @@ urlpatterns = [
 
     path('customers/', views.customer_list, name='customer_list'),
 
+    path('customers/add/', views.add_customer, name='add_customer'),
     # Customer Registration API
     path('api/customer/register/', views.customer_register_api, name='customer_register_api'),
 

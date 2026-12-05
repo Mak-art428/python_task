@@ -194,7 +194,36 @@ def download_report_pdf(request):
 
     return response
 
+@login_required(login_url='login_page')
+def add_customer(request):
 
+    if request.method == 'POST':
+        form = CustomerForm(request.POST)
+
+        if form.is_valid():
+            customer = form.save(commit=False)
+
+            if request.user.is_staff:
+                customer.distributor = None
+
+            elif hasattr(request.user, 'distributor_profile'):
+                customer.distributor = request.user.distributor_profile
+
+            else:
+                messages.error(request, 'You are not authorized to add customers.')
+                return redirect('login_page')
+
+            customer.save()
+
+            messages.success(request, 'Customer added successfully!')
+            return redirect('customer_list')
+
+    else:
+        form = CustomerForm()
+
+    return render(request, 'customers/add_customer.html', {
+        'form': form
+    })
 
 @login_required(login_url='login_page')
 def customer_list(request):
