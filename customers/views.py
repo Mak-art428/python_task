@@ -48,6 +48,10 @@ from django.contrib.auth.decorators import login_required
 from .models import DistributorProfile
 from .decorators import admin_required, distributor_required
 
+
+from django.core.paginator import Paginator
+
+
 @admin_required
 def admin_dashboard(request):
     total_customers = Customer.objects.count()
@@ -225,6 +229,7 @@ def add_customer(request):
         'form': form
     })
 
+
 @login_required(login_url='login_page')
 def customer_list(request):
 
@@ -232,10 +237,12 @@ def customer_list(request):
 
     if request.user.is_staff:
         customers = Customer.objects.all().order_by('id')
-    else:
+    elif hasattr(request.user, 'distributor_profile'):
         customers = Customer.objects.filter(
             distributor=request.user.distributor_profile
         ).order_by('id')
+    else:
+        return redirect('login_page')
 
     if search:
         customers = customers.filter(
@@ -245,6 +252,10 @@ def customer_list(request):
         ) | customers.filter(
             phone_number__icontains=search
         )
+
+    paginator = Paginator(customers, 5)
+    page_number = request.GET.get('page')
+    customers = paginator.get_page(page_number)
 
     return render(request, 'customers/customer_list.html', {
         'customers': customers,
